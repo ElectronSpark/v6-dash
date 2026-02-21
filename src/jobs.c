@@ -215,7 +215,16 @@ setjobctl(int on)
 				if (--fd < 0)
 					goto out;
 		}
-		fd = savefd(fd, ofd);
+		{
+			int savedfd = savefd(fd, ofd);
+			/* On some targets savefd() may fail with EBADF while keeping
+			 * ofd valid/open; keep using ofd instead of passing -1 to
+			 * tcgetpgrp(), which would incorrectly disable job control. */
+			if (savedfd >= 0)
+				fd = savedfd;
+			else
+				fd = ofd;
+		}
 		do { /* while we are in the background */
 			if ((pgrp = tcgetpgrp(fd)) < 0) {
 close:

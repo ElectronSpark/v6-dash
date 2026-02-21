@@ -79,7 +79,7 @@ histedit(void)
 {
 	FILE *el_err;
 
-#define editing (Eflag || Vflag)
+#define editing (Eflag || Vflag || (iflag && isatty(0)))
 
 	if (iflag) {
 		if (!hist) {
