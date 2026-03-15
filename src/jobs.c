@@ -96,6 +96,9 @@ pid_t backgndpid;
 static int initialpgrp;
 /* control terminal */
 static int ttyfd = -1;
+/* saved terminal state — restored after each foreground command */
+static struct termios shell_tios;
+static int shell_tios_saved = 0;
 #endif
 
 /* current job */
@@ -257,6 +260,12 @@ out:
 	if (fd >= 0) {
 		setpgid(0, pgrp);
 		xtcsetpgrp(fd, pgrp);
+
+		/* Save terminal state when enabling job control */
+		if (on && !shell_tios_saved) {
+			if (tcgetattr(fd, &shell_tios) == 0)
+				shell_tios_saved = 1;
+		}
 
 		if (!on) {
 			close(fd);
@@ -1054,6 +1063,9 @@ waitforjob(struct job *jp)
 #if JOBS
 	if (jp->jobctl) {
 		xxtcsetpgrp(rootpid);
+		/* Restore terminal state after foreground command */
+		if (shell_tios_saved && ttyfd >= 0)
+			tcsetattr(ttyfd, TCSANOW, &shell_tios);
 		/*
 		 * This is truly gross.
 		 * If we're doing job control, then we did a TIOCSPGRP which
